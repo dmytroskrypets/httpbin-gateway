@@ -1,0 +1,17 @@
+services:
+  gateway:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      GATEWAY_UPSTREAM_URL: http://httpbin:8080
+    depends_on:
+      - httpbin
+    restart: unless-stopped
+
+  httpbin:
+    # Go port of httpbin: same API, maintained, multi-arch (runs natively on Apple Silicon).
+    image: mccutchen/go-httpbin:2.26.0
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
