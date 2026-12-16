@@ -11,6 +11,7 @@ import httpx
 from pydantic import BaseModel, JsonValue, ValidationError
 
 from httpbin_gateway.errors import (
+    GatewayOverloadedError,
     UpstreamResponseError,
     UpstreamTimeoutError,
     UpstreamUnavailableError,
@@ -66,6 +67,9 @@ class HttpbinClient:
 def _translate_httpx_errors() -> Iterator[None]:
     try:
         yield
+    except httpx.PoolTimeout as exc:
+        # Every pooled connection is busy: the gateway is saturated, the upstream may be fine.
+        raise GatewayOverloadedError("Gateway is at capacity, retry later") from exc
     except httpx.TimeoutException as exc:
         raise UpstreamTimeoutError("Upstream did not respond in time") from exc
     except httpx.TransportError as exc:

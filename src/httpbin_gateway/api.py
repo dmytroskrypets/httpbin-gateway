@@ -16,6 +16,7 @@ MAX_STREAM_BYTES: Final = 100 * 1024
 
 UPSTREAM_ERRORS: Final[dict[int | str, dict[str, Any]]] = {
     502: {"model": ErrorResponse, "description": "Upstream unavailable or failed"},
+    503: {"model": ErrorResponse, "description": "Gateway connection pool exhausted"},
     504: {"model": ErrorResponse, "description": "Upstream timed out"},
 }
 
@@ -37,7 +38,11 @@ async def get_json(request: Request, httpbin: Httpbin) -> PatchedGetResponse:
     )
 
 
-@router.post("/post", summary="Forward a JSON body to POST /post and return its echo")
+@router.post(
+    "/post",
+    responses={413: {"model": ErrorResponse, "description": "Request body too large"}},
+    summary="Forward a JSON body to POST /post and return its echo",
+)
 async def post_json(payload: Annotated[JsonValue, Body()], httpbin: Httpbin) -> PostEchoResponse:
     return await httpbin.fetch_model(PostEchoResponse, "POST", "/post", json=payload)
 
@@ -54,6 +59,8 @@ async def get_html(httpbin: Httpbin) -> HTMLResponse:
 @router.get(
     "/stream/{n}",
     response_class=UpstreamStreamResponse,
+    # Explicit: FastAPI cannot infer it from a response class without a status_code argument.
+    status_code=200,
     responses={200: {"content": {"application/octet-stream": {}}}},
     summary="Stream n random bytes from /stream-bytes/{n} without buffering",
 )

@@ -9,7 +9,7 @@
 | `GET /html` | бере `{UPSTREAM}/html`, замінює слово «so» на «#so#», віддає `text/html` |
 | `GET /stream/{n}` | потоково проксує `{UPSTREAM}/stream-bytes/{n}` без буферизації (`0 ≤ n ≤ 102400`) |
 
-Якщо upstream недоступний, повертає помилку або невалідне тіло, шлюз відповідає `502`, а на таймаут — `504`, з тілом `{"detail": "..."}`. OpenAPI-документація доступна на `http://localhost:8000/docs`.
+Якщо upstream недоступний, повертає помилку або невалідне тіло, шлюз відповідає `502`, на таймаут — `504`, а якщо вичерпано пул з'єднань до upstream — `503`. Тіло помилки: `{"detail": "..."}`. Тіло запиту більше за `GATEWAY_MAX_REQUEST_BODY_BYTES` відхиляється з `413`. OpenAPI-документація доступна на `http://localhost:8000/docs`.
 
 ## Запуск
 
@@ -17,7 +17,7 @@
 docker compose up --build
 ```
 
-Піднімаються шлюз на `:8000` і локальний httpbin на `:8080`.
+Піднімаються шлюз на `:8000` і локальний httpbin на `127.0.0.1:8080`.
 
 ### Локально, без Docker для шлюзу
 
@@ -66,6 +66,7 @@ curl -N localhost:8000/stream/1024 --output stream.bin
 | `GATEWAY_POOL_TIMEOUT` | `3.0` | очікування вільного з'єднання в пулі, с |
 | `GATEWAY_MAX_CONNECTIONS` | `100` | розмір пулу з'єднань до upstream |
 | `GATEWAY_MAX_KEEPALIVE_CONNECTIONS` | `20` | скільки з'єднань тримати відкритими між запитами |
+| `GATEWAY_MAX_REQUEST_BODY_BYTES` | `1048576` | максимальний розмір тіла запиту, байт |
 | `GATEWAY_LOG_LEVEL` | `INFO` | рівень логування |
 
 ## Структура
@@ -76,7 +77,7 @@ src/httpbin_gateway/
 ├── config.py      # налаштування (pydantic-settings)
 ├── api.py         # ендпоінти
 ├── upstream.py    # клієнт httpbin; перетворення помилок httpx на UpstreamError
-├── errors.py      # ієрархія UpstreamError і обробник → 502/504
+├── errors.py      # ієрархія UpstreamError і обробник → 502/503/504
 ├── schemas.py     # Pydantic-моделі відповідей
 ├── streaming.py   # потокова відповідь, що завжди закриває upstream
 └── transforms.py  # заміна «so» → «#so#»

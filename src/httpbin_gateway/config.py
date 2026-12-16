@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     max_connections: int = Field(default=100, ge=1)
     max_keepalive_connections: int = Field(default=20, ge=0)
 
+    # Bodies are parsed in memory before being forwarded, so they must be bounded.
+    max_request_body_bytes: int = Field(default=1024 * 1024, ge=0)
+
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
     @property

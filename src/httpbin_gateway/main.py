@@ -6,6 +6,7 @@ Run with ``uvicorn --factory httpbin_gateway.main:create_app``.
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from importlib.metadata import version
 
 import httpx
 from fastapi import FastAPI
@@ -40,7 +41,12 @@ def create_app(
             app.state.httpbin = HttpbinClient(http)
             yield
 
-    app = FastAPI(title="httpbin gateway", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(
+        title="httpbin gateway",
+        version=version("httpbin-gateway"),
+        lifespan=lifespan,
+        max_body_size=settings.max_request_body_bytes,
+    )
     app.include_router(router)
     app.exception_handler(UpstreamError)(handle_upstream_error)
     return app

@@ -1,3 +1,6 @@
+import json
+from collections.abc import AsyncIterator
+
 import httpx
 import pytest
 
@@ -51,7 +54,7 @@ async def test_post_forwards_json_and_returns_form_and_origin(
 
     def upstream(request: httpx.Request) -> httpx.Response:
         seen.append(request)
-        echoed = httpx.Response(200, content=request.content).json()
+        echoed = json.loads(request.content)
         return httpx.Response(
             200,
             json={"json": echoed, "form": {}, "data": "...", "origin": "10.0.0.1", "url": "u"},
@@ -116,3 +119,37 @@ async def test_stream_relays_bytes_and_content_type(make_client: ClientFactory) 
     assert response.headers["content-type"] == "application/octet-stream"
     assert seen[0].url.path == f"/stream-bytes/{len(payload)}"
     assert response.content == payload
+
+
+@pytest.mark.parametrize("chunked", [False, True], ids=["content-length", "chunked"])
+async def test_post_rejects_oversized_body_without_calling_upstream(
+    make_client: ClientFactory, chunked: bool
+) -> None:
+    client = await make_client(lambda _: pytest.fail("upstream must not be called"))
+    body = b'"' + b"x" * (1024 * 1024) + b'"'
+
+    async def chunks() -> AsyncIterator[bytes]:
+        for start in range(0, len(body), 64 * 1024):
+            yield body[start : start + 64 * 1024]
+
+    response = await client.post(
+        "/post",
+        content=chunks() if chunked else body,
+        headers={"content-type": "application/json"},
+    )
+
+    # A declared Content-Length is rejected up front by Starlette with a plain-text
+    # body; a chunked body is cut off mid-read and goes through the JSON error path.
+    assert response.status_code == 413
+    assert "Content Too Large" in response.text
+
+
+async def test_openapi_schema_documents_every_endpoint(make_client: ClientFactory) -> None:
+    client = await make_client(lambda _: pytest.fail("upstream must not be called"))
+
+    response = await client.get("/openapi.json")
+
+    assert response.status_code == 200
+    paths = response.json()["paths"]
+    assert set(paths) == {"/get", "/post", "/html", "/stream/{n}"}
+    assert "application/octet-stream" in paths["/stream/{n}"]["get"]["responses"]["200"]["content"]

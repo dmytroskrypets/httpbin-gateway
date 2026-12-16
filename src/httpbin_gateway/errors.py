@@ -1,6 +1,6 @@
 """Upstream failures and their mapping to gateway HTTP responses.
 
-Every way the upstream can fail ends up as a 502 or 504, never as a 500:
+Every way the upstream can fail ends up as a 502, 503 or 504, never as a 500:
 a 500 from the gateway means a bug in the gateway itself.
 """
 
@@ -33,6 +33,12 @@ class UpstreamTimeoutError(UpstreamError):
     """The upstream did not answer in time."""
 
     status_code = HTTPStatus.GATEWAY_TIMEOUT
+
+
+class GatewayOverloadedError(UpstreamError):
+    """No pooled connection to the upstream became free in time."""
+
+    status_code = HTTPStatus.SERVICE_UNAVAILABLE
 
 
 class UpstreamResponseError(UpstreamError):

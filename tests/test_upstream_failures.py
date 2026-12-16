@@ -29,6 +29,9 @@ def raising(exc_type: Callable[..., httpx.HTTPError]) -> Callable[[httpx.Request
             raising(httpx.ConnectTimeout), 504, "Upstream did not respond in time", id="timeout"
         ),
         pytest.param(
+            raising(httpx.PoolTimeout), 503, "Gateway is at capacity, retry later", id="pool"
+        ),
+        pytest.param(
             raising(httpx.RemoteProtocolError), 502, "Upstream is unavailable", id="protocol"
         ),
         pytest.param(
@@ -76,7 +79,10 @@ async def test_unusable_upstream_payload_maps_to_502(
 ) -> None:
     client = await make_client(lambda _: httpx.Response(200, content=body))
 
-    response = await client.request("POST" if path == "/post" else "GET", path, json={})
+    if path == "/post":
+        response = await client.post(path, json={})
+    else:
+        response = await client.get(path)
 
     assert response.status_code == 502
     assert response.json() == {"detail": "Upstream returned an unexpected payload"}
